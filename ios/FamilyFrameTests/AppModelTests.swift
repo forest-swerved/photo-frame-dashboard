@@ -45,6 +45,11 @@ final class DashboardAPI: FamilyAPI {
     var mediaHandler: (() async throws -> MediaList)?
     func mediaList() async throws -> MediaList { if let mediaHandler { return try await mediaHandler() }; return MediaList(media: [], maxBytes: 1_073_741_824, maxItems: 200) }
     func removeMedia(id: String) async throws {}
+    var photoHandler: ((String) async throws -> Data)?
+    func mediaPhoto(id: String) async throws -> Data {
+        guard let photoHandler else { throw unexpected }
+        return try await photoHandler(id)
+    }
     var mobileToken: String?
     var current: MobileSession
     var data: HouseholdSnapshot
@@ -709,10 +714,49 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.internet.savedTime(for: InternetFixtures.child).next?.id, "today-only")
         await attachLayout(ScrollView { VStack(spacing: 16) { RewardHomeCard(network: model.internet); SavedTimeCard(network: model.internet) }.padding() }.background(Brand.background).environmentObject(model), name: "Child saved time - full bank and use-or-lose reward")
     }
-    private func attachLayout<Content: View>(_ content: Content, name: String) async {
+    func testPhotoViewerDisplaysOnlyTheRequestedPhoto() async throws {
+        let (model, api, _, _) = fixture()
+        let ids = ["first-photo", "selected-photo"]
+        api.mediaHandler = { MediaList(media: ids.map {
+            FamilyMedia(id: $0, kind: "photo", bytes: 1000, width: 800, height: 600, duration: nil, createdAt: "")
+        }, maxBytes: 1000000, maxItems: 200) }
+        let artwork = UIGraphicsImageRenderer(size: CGSize(width: 800, height: 600)).image { context in
+            UIColor.systemTeal.setFill(); context.fill(CGRect(x: 0, y: 0, width: 800, height: 600))
+            UIImage(systemName: "leaf.fill")?.withTintColor(.white, renderingMode: .alwaysOriginal)
+                .draw(in: CGRect(x: 280, y: 180, width: 240, height: 240))
+        }
+        let data = try XCTUnwrap(artwork.jpegData(compressionQuality: 0.8))
+        var requested: [String] = []
+        api.photoHandler = { id in requested.append(id); return data }
+        await model.start()
+        await model.media.refresh()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let size = try XCTUnwrap(scene.windows.first(where: \.isKeyWindow)).bounds.size
+        await attachLayout(FamilyPhotoViewer(library: model.media, initialID: ids[1]), name: "Photo viewer - current pose", size: size)
+        XCTAssertEqual(requested, [ids[1]])
+    }
+
+    func testExpandedCalendarAndLibraryLayouts() async {
+        let (model, api, _, _) = fixture()
+        api.mediaHandler = {
+            let items = (1...6).map { FamilyMedia(id: "fixture-\($0)", kind: "video", bytes: 120000, width: 480, height: 360, duration: 10, createdAt: "") }
+            return MediaList(media: items, maxBytes: 1000000, maxItems: 200)
+        }
+        api.calendarData = CalendarSnapshot(status: "ready", events: [
+            CalendarEvent(id: "fixture-picnic", title: "Park picnic", location: "Playground", allDay: false, startAt: "2026-10-17T18:00:00Z", endAt: "2026-10-17T20:00:00Z", startDate: nil, endDateExclusive: nil, calendarId: nil)
+        ], lastSuccessfulSyncAt: nil, error: nil)
+        await model.start()
+        for (tab, label) in [(2, "Calendar"), (5, "Library")] {
+            model.selectedTab = tab
+            await attachLayout(DashboardTabs().environmentObject(model), name: "Duo wide - " + label, size: CGSize(width: 951, height: 669))
+            await attachLayout(DashboardTabs().environmentObject(model), name: "Duo narrow - " + label, size: CGSize(width: 360, height: 669))
+            XCTAssertEqual(model.selectedTab, tab)
+        }
+    }
+    private func attachLayout<Content: View>(_ content: Content, name: String, size: CGSize = CGSize(width: 402, height: 874)) async {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return XCTFail("Simulator window scene is required") }
         let previous = scene.windows.first(where: \.isKeyWindow)
-        let window = UIWindow(windowScene: scene); window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let window = UIWindow(windowScene: scene); window.frame = CGRect(origin: .zero, size: size)
         let host = UIHostingController(rootView: content.preferredColorScheme(.light).tint(Brand.primary)); window.rootViewController = host; window.makeKeyAndVisible()
         defer { window.isHidden = true; previous?.makeKey() }
         host.view.frame = window.bounds; host.view.setNeedsLayout(); host.view.layoutIfNeeded()
@@ -721,7 +765,7 @@ final class AppModelTests: XCTestCase {
         let attachment = XCTAttachment(image: image); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
         // Optional: TEST_RUNNER_FAMILY_UI_SHOTS=<directory> also saves each layout as a PNG for a visual check.
         if let folder = ProcessInfo.processInfo.environment["FAMILY_UI_SHOTS"] { try? image.pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name.replacingOccurrences(of: " ", with: "-") + ".png")) }
-        XCTAssertEqual(image.size.width, 402)
+        XCTAssertEqual(image.size, size)
     }
     func testRevokedSessionClearsCachedDataRatherThanCallingItOffline() async {
         let (model, api, store, cache) = fixture()

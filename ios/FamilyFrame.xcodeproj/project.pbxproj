@@ -14,6 +14,7 @@
 		105EDF45C2E9D75043C7E25E /* SavedTimeAlarmTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCD8CC7AAB50C5DE4F94A669 /* SavedTimeAlarmTests.swift */; };
 		20E0AFF76EB0827909AE19C1 /* DeviceWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8086F87B654F36D06046F1 /* DeviceWidgetView.swift */; };
 		2D572E910A832E00496BF805 /* DeviceAccessActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2B7373B5D7BB4E3ACE7B2EE /* DeviceAccessActivity.swift */; };
+		2EF29AFB2C4590B53D79F31E /* DashboardNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89892CF89DD42882EB28FB74 /* DashboardNavigation.swift */; };
 		3FD483F32768F5CE074D6574 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 023C0455FD300CD7B2B887F3 /* APIClient.swift */; };
 		499C254B13F63E29B018ACEA /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0F808B2C8E726F38879DD7CB /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4A620E973FD95E3EA5F86536 /* DashboardScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01C6B9845A12AE50B741CA05 /* DashboardScreens.swift */; };
@@ -58,6 +59,7 @@
 		DD607BC25B71288AD9F4A46C /* SecureStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7D27BA2E54A0142861C3E1A /* SecureStorageTests.swift */; };
 		E6659C59C0B04457BAF4BE53 /* DeviceAccessActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2B7373B5D7BB4E3ACE7B2EE /* DeviceAccessActivity.swift */; };
 		ED504151B2079FD07269DE76 /* DeviceArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = D88092FA1641532BC979CE98 /* DeviceArtwork.swift */; };
+		F20BDD5B8F95671E66045033 /* FamilyPhotoViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DD2A8D611565872E7449882 /* FamilyPhotoViewer.swift */; };
 		F90431502DD51345605F4E69 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FF0F9E1649C48BA3EF237AC /* NotificationService.swift */; };
 		FDD7A43335ED22651F9C0280 /* DeviceWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8086F87B654F36D06046F1 /* DeviceWidgetView.swift */; };
 		FE997D93E8C86205AE26038B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 66F9F1BC3E7CE19F26299931 /* PrivacyInfo.xcprivacy */; };
@@ -138,8 +140,10 @@
 		7190DED4842E1E72B5198DB3 /* DeviceLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLiveActivity.swift; sourceTree = "<group>"; };
 		7B7D07D246984ACD5DE6D758 /* InternetEditors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InternetEditors.swift; sourceTree = "<group>"; };
 		7BA21B294941AE761626D995 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		7DD2A8D611565872E7449882 /* FamilyPhotoViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyPhotoViewer.swift; sourceTree = "<group>"; };
 		84AC6E87B19DF8961FAD0775 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		85EA4A1972BF465A6047EB65 /* ParentLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParentLocationTests.swift; sourceTree = "<group>"; };
+		89892CF89DD42882EB28FB74 /* DashboardNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardNavigation.swift; sourceTree = "<group>"; };
 		8FC1945590D8D0280BBDC65B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8FEAF2CE7C0824CD2C2F0FEC /* DeviceWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = DeviceWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		9095AA1C80C199876D3515AC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -252,6 +256,7 @@
 				1A5FF880D23AF01228A920AB /* ChildPinScreens.swift */,
 				169502A9B4C740E6C598DB80 /* ChoreBreakScreens.swift */,
 				459C736616AA4A2041FB0294 /* ChoreOccurrences.swift */,
+				89892CF89DD42882EB28FB74 /* DashboardNavigation.swift */,
 				01C6B9845A12AE50B741CA05 /* DashboardScreens.swift */,
 				D88092FA1641532BC979CE98 /* DeviceArtwork.swift */,
 				F4C350A10B3D0B068DD8DD4C /* DeviceLiveActivityController.swift */,
@@ -260,6 +265,7 @@
 				E6FFF3EC13423797DE6DAB0D /* FamilyAccessScreens.swift */,
 				F6992B32FF56B2CC0D013A9B /* FamilyFrame.entitlements */,
 				55C1268B071337BD88B96704 /* FamilyFrameApp.swift */,
+				7DD2A8D611565872E7449882 /* FamilyPhotoViewer.swift */,
 				55C046137E63446BEC64260A /* Info.plist */,
 				7B7D07D246984ACD5DE6D758 /* InternetEditors.swift */,
 				41BB59FC1F55C99D4374C61A /* InternetModel.swift */,
@@ -400,7 +406,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 2700;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					1A20EBEC4D8CF4B5D801E898 = {
 						ProvisioningStyle = Automatic;
@@ -514,6 +520,7 @@
 				58CE0C1AEE624F0D9F426433 /* ChildPinScreens.swift in Sources */,
 				D40A9E74C5ECE583E02681D8 /* ChoreBreakScreens.swift in Sources */,
 				B9C8E72786D5CD7CCF4C841A /* ChoreOccurrences.swift in Sources */,
+				2EF29AFB2C4590B53D79F31E /* DashboardNavigation.swift in Sources */,
 				4A620E973FD95E3EA5F86536 /* DashboardScreens.swift in Sources */,
 				E6659C59C0B04457BAF4BE53 /* DeviceAccessActivity.swift in Sources */,
 				ED504151B2079FD07269DE76 /* DeviceArtwork.swift in Sources */,
@@ -524,6 +531,7 @@
 				0470EF284C159BC254D0EB2A /* EditorAndSettings.swift in Sources */,
 				7AA4C91D4B47D399EBB2235E /* FamilyAccessScreens.swift in Sources */,
 				A1CE76FCFB5AC7CF7727D2E2 /* FamilyFrameApp.swift in Sources */,
+				F20BDD5B8F95671E66045033 /* FamilyPhotoViewer.swift in Sources */,
 				682592442224F4EB2D1F194C /* InternetEditors.swift in Sources */,
 				86EEC5877B6C7905CE78CDCE /* InternetModel.swift in Sources */,
 				0AE506A05688886F325C7BC9 /* InternetModels.swift in Sources */,
@@ -683,7 +691,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = FamilyFrame/FamilyFrame.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				INFOPLIST_FILE = FamilyFrame/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -720,7 +728,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				INFOPLIST_FILE = NotificationService/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -826,7 +834,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				INFOPLIST_FILE = NotificationService/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -847,7 +855,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = DeviceWidget/DeviceWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				INFOPLIST_FILE = DeviceWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -868,7 +876,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = DeviceWidget/DeviceWidget.entitlements;
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				INFOPLIST_FILE = DeviceWidget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -890,7 +898,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = FamilyFrame/FamilyFrame.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 26;
+				CURRENT_PROJECT_VERSION = 27;
 				INFOPLIST_FILE = FamilyFrame/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
