@@ -18,15 +18,34 @@ struct FamilyPhotoViewer: View {
         NavigationStack {
             GeometryReader { proxy in
                 if #available(iOS 27.1, *), !proxy.reservedRegions(kind: .division).isEmpty {
-                    ArrangementView { picture } secondary: { controls }.arrangementViewStyle(.split)
+                    ArrangementView { picture } secondary: {
+                        GeometryReader { pane in
+                            ScrollView {
+                                VStack(spacing: 12) {
+                                    if let item = photos.first(where: { $0.id == selectedID }) {
+                                        Text("In your collection").font(.title2.bold())
+                                        if let date = Dates.instant(item.createdAt) {
+                                            Text("Added \(date.formatted(date: .abbreviated, time: .omitted))")
+                                        }
+                                        Text("\(item.width) × \(item.height) pixels").font(.subheadline)
+                                    }
+                                    controls
+                                }.padding().frame(maxWidth: .infinity, minHeight: pane.size.height)
+                            }.scrollBounceBehavior(.basedOnSize)
+                        }
+                    }.arrangementViewStyle(.split)
                 } else {
                     VStack(spacing: 0) { picture; controls }
                 }
             }
             .background(Brand.instrument).foregroundStyle(.white)
             .navigationTitle("Family photo").navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Brand.instrument, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .tint(.white)
         .privacySensitive()
         .task(id: selectedID) {
             let id = selectedID
