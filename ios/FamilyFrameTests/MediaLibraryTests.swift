@@ -22,6 +22,26 @@ import UniformTypeIdentifiers
         deferred.resolve(MediaList(media: [photo], maxBytes: 1000, maxItems: 200)); await read.value
         XCTAssertTrue(model.items.isEmpty)
     }
+    func testPreviewUsesFrameResolutionAndDiscardsLateImageAfterSignOut() async {
+        let (model, api, _) = fixture()
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 700, height: 400)).image { _ in UIColor.purple.setFill(); UIRectFill(CGRect(x: 0, y: 0, width: 700, height: 400)) }
+        let data = image.jpegData(compressionQuality: 0.9)!
+        api.photoHandler = { _ in data }
+        let thumbnail = await model.image(photo.id)
+        let preview = await model.image(photo.id, maxPixelSize: 1920)
+        XCTAssertEqual(thumbnail?.cgImage?.width, 320)
+        XCTAssertGreaterThan(preview?.cgImage?.width ?? 0, 320)
+        XCTAssertLessThanOrEqual(preview?.cgImage?.width ?? 0, 1920)
+        let delayed = Deferred<Data>()
+        api.photoHandler = { _ in try await delayed.wait() }
+        let read = Task { await model.image(photo.id, maxPixelSize: 1920) }
+        while !delayed.waiting { await Task.yield() }
+        model.bind(nil)
+        delayed.resolve(data)
+        let result = await read.value
+        XCTAssertNil(result)
+    }
+
     func testRemovalCannotBeUndoneByAnOlderListResponse() async {
         let (model, api, _) = fixture()
         api.mediaHandler = { MediaList(media: [self.photo], maxBytes: 1000, maxItems: 200) }

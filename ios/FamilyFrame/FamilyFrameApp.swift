@@ -56,12 +56,7 @@ private struct DashboardTabContent: View {
             page(4) {ActivityScreen()}
             page(5) {MediaLibraryScreen()}
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 0) {
-                tab("Today", "house.fill", 0); tab("Tasks", "checklist", 1); tab("Calendar", "calendar", 2)
-                tab("Library", "photo.on.rectangle.angled", 5); tab("Devices", "gamecontroller.fill", 3); tab("Activity", "bell.fill", 4)
-            }.padding(.top, 10).padding(.bottom, 4).background(.bar)
-        }
+        .modifier(DashboardNavigation())
         .task(id: model.selectedTab) {
             guard model.selectedTab == 4 else { return }
             await model.activityOpened()
@@ -74,18 +69,8 @@ private struct DashboardTabContent: View {
             .opacity(model.selectedTab == id ? 1 : 0).allowsHitTesting(model.selectedTab == id)
             .accessibilityHidden(model.selectedTab != id).zIndex(model.selectedTab == id ? 1 : 0)
     }
-    private func tab(_ title: String, _ icon: String, _ id: Int) -> some View {
-        Button { model.selectedTab = id } label: {
-            VStack(spacing: 4) {
-                Image(systemName: icon).font(.system(size: 20)).overlay(alignment: .topTrailing) {
-                    if id == 4 && model.unreadCount > 0 { Text(model.unreadCount > 99 ? "99+" : String(model.unreadCount)).font(.system(size: 9,weight: .bold)).foregroundStyle(.white).padding(.horizontal,4).frame(minWidth:15,minHeight:15).background(Brand.red,in:Capsule()).offset(x: 10,y: -5) }
-                }
-                Text(title).font(.system(size: 10,weight: .medium))
-            }.frame(maxWidth: .infinity,minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(model.selectedTab == id ? Brand.actionInk : Brand.muted)
-            .accessibilityLabel(title).accessibilityAddTraits(model.selectedTab == id ? .isSelected : [])
-    }
 }
+
 private struct SettingsToolbar: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbar {
@@ -106,41 +91,59 @@ struct WelcomeScreen: View {
     @State private var confirmationNotice: String?
     @State private var recovering = false
     @State private var deleting = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focus: Field?
     enum Field: Hashable { case name, email, password, confirmPassword, code, invitation }
     var body: some View {
-        ScrollViewReader { reader in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                HStack(spacing: 14) { BrandMark(); Text("FAMILY FRAME").font(.caption.weight(.heavy)).tracking(2) }.padding(.top, 30)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("A little more\ntogether.").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
-                    Text("The family calendar, everyone's tasks, and the moments that keep your home moving.").font(.title3).foregroundStyle(Brand.muted)
+        GeometryReader { proxy in
+            let wide = proxy.size.width >= 620 && !typeSize.isAccessibilitySize
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 26))
+            ScrollViewReader { reader in
+                ScrollView {
+                    layout {
+                        introduction.frame(maxWidth: wide ? 250 : .infinity, alignment: .leading)
+                        accountForm
+                    }.padding(24).frame(maxWidth: wide ? 920 : 560).frame(maxWidth: .infinity)
                 }
-                HStack(spacing: 8) {
-                    Capsule().fill(Brand.cyan).frame(width: 62, height: 6)
-                    Capsule().fill(Brand.lime).frame(width: 62, height: 6)
-                    Capsule().fill(Brand.magenta).frame(width: 62, height: 6)
-                }.accessibilityHidden(true)
-                FrameCard(accent: creating ? Brand.magenta : Brand.cyan) {
-                    switch model.accountStage {
-                    case .entry: accountEntry
-                    case .confirmEmail(let accountEmail): confirmationEntry(email: accountEmail)
-                    case .joinFamily(let accountEmail): joinEntry(email: accountEmail)
-                    }
+                .scrollDismissesKeyboard(.interactively)
+                .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focus = nil } } }
+                .onChange(of: focus) { _, field in if let field { reader.scrollTo(field, anchor: .center) } }
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                    if let focus { reader.scrollTo(focus, anchor: .center) }
                 }
-                Text("Parents and kids each use their own email and password. Your household role controls what you can see and change.").font(.footnote).foregroundStyle(Brand.muted)
-                Link("Privacy policy", destination: APIClient.configuredURL.appendingPathComponent("privacy.html")).font(.footnote).frame(minHeight: 44)
-            }.padding(24).frame(maxWidth: 560).frame(maxWidth: .infinity)
+            }
         }
-        .background(Brand.background).scrollDismissesKeyboard(.interactively)
-        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focus = nil } } }
-        .onChange(of: focus) { _, field in if let field { reader.scrollTo(field, anchor: .center) } }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-            if let focus { reader.scrollTo(focus, anchor: .center) }
-        }
+        .background(Brand.background)
         .sheet(isPresented: $recovering) { PasswordRecoveryScreen(email: email) }
         .sheet(isPresented: $deleting) { AccountDeletionScreen() }
+    }
+
+    private var introduction: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            HStack(spacing: 14) { BrandMark(); Text("FAMILY FRAME").font(.caption.weight(.heavy)).tracking(2) }.padding(.top, 30)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("A little more\ntogether.").font(.largeTitle.bold()).fixedSize(horizontal: false, vertical: true)
+                Text("The family calendar, everyone's tasks, and the moments that keep your home moving.").font(.title3).foregroundStyle(Brand.muted)
+            }
+            HStack(spacing: 8) {
+                Capsule().fill(Brand.cyan).frame(width: 62, height: 6)
+                Capsule().fill(Brand.lime).frame(width: 62, height: 6)
+                Capsule().fill(Brand.magenta).frame(width: 62, height: 6)
+            }.accessibilityHidden(true)
+        }
+    }
+
+    private var accountForm: some View {
+        VStack(alignment: .leading, spacing: 26) {
+            FrameCard(accent: creating ? Brand.magenta : Brand.cyan) {
+                switch model.accountStage {
+                case .entry: accountEntry
+                case .confirmEmail(let accountEmail): confirmationEntry(email: accountEmail)
+                case .joinFamily(let accountEmail): joinEntry(email: accountEmail)
+                }
+            }
+            Text("Parents and kids each use their own email and password. Your household role controls what you can see and change.").font(.footnote).foregroundStyle(Brand.muted)
+            Link("Privacy policy", destination: APIClient.configuredURL.appendingPathComponent("privacy.html")).font(.footnote).frame(minHeight: 44)
         }
     }
     private var accountEntry: some View {

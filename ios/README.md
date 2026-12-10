@@ -22,6 +22,12 @@ Native SwiftUI app, iOS 17+, using the same dedicated Swerved Family Frame API a
 
 - Saved time, child PINs and task alarms: a child's Today and Devices screens show a time bank (saved balance, the ten-hour cap and one Use time button that opens the device picker, preselecting a single device). A reward earned with the bank full is labelled use it or lose it. Parents see each child's saved balance under Rewards and limits, set each child's frame PIN under Family frame access, and can mark a task with a deadline and one child as a frame alarm. The alarm itself rings only on the family frame; the app sets the option and never rings or sends an alarm notification.
 
+## iPhone Duo
+
+Build 27 keeps the same household app and iOS 17 minimum. On iPhone Duo the six destinations follow the system toolbar edge. Opening the phone gives the calendar room for separate filters and agenda, Today can show task cards side by side, and Library expands into a photo grid. Tap a photo to open it at frame resolution. In a partial fold the photo and paging controls use separate regions. A narrow Dynamic Island shows the number of devices, with the full countdown in the expanded Live Activity. These are native app changes. The physical frame, its media formats and its permissions are unchanged.
+
+Use Xcode 27.1 or newer for the Duo APIs. In Device Hub check Closed, Open and Partially Open, rotate the device, and try the app in a narrow Split View. Keep an account draft or calendar event open while resizing to check continuity.
+
 ## Open and build
 
 `FamilyFrame.xcodeproj` is checked in. No Swift package or other third-party runtime dependencies are required. `project.yml` is the source for regenerating the project with XcodeGen when adding files or changing project settings.

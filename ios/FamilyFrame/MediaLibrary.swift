@@ -122,10 +122,11 @@ enum MediaPreparation {
         do { let result = try await api.mediaList(); guard epoch == generation, readRevision == revision else { return }; items = result.media }
         catch { await failure(error, epoch: epoch) }
     }
-    func image(_ id: String) async -> UIImage? {
+    func image(_ id: String, maxPixelSize: Int = 320) async -> UIImage? {
+        guard principal != nil else { return nil }
         let epoch = generation
         do { let data = try await api.mediaPhoto(id: id); guard epoch == generation else { return nil }; guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-            let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 320] as CFDictionary) else { return nil }; return UIImage(cgImage: thumbnail) }
+            let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: maxPixelSize] as CFDictionary) else { return nil }; return UIImage(cgImage: thumbnail) }
         catch { await failure(error, epoch: epoch); return nil }
     }
     func remove(_ item: FamilyMedia) async {
@@ -189,49 +190,83 @@ private struct MediaLibraryContent: View {
     let canManage: Bool
     @State private var selection: [PhotosPickerItem] = []
     @State private var removal: FamilyMedia?
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var preview: FamilyMedia?
+
     var body: some View {
-        List {
-            Section {
-                Text("Your family’s moments, on the big screen.").font(.title2.bold())
-                Text("Each collection segment lasts at least a minute. Photos stay for 20 seconds. Videos play to the end, starting muted each time the frame goes idle. The frame keeps a private local copy for smooth playback.").font(.subheadline).foregroundStyle(Brand.muted)
-                if canManage {
-                    PhotosPicker(selection: $selection, maxSelectionCount: 20, matching: .any(of: [.images, .videos]), photoLibrary: .shared()) {
-                        Label("Add photos and videos", systemImage: "plus.circle.fill")
-                    }.disabled(library.busy)
-                    Text("Up to 200 items / 1 GB. Videos: up to 5 minutes and 50 MB after preparation.").font(.caption).foregroundStyle(Brand.muted)
-                }
-                if let progress = library.progress { HStack { ProgressView(); Text(progress) } }
-                if let message = library.message { Text(message).font(.subheadline).accessibilityIdentifier("media-message") }
+        GeometryReader { proxy in
+            let gallery = proxy.size.width >= 540 && !typeSize.isAccessibilitySize
+            let columnCount = gallery ? (proxy.size.width >= 760 ? 4 : 2) : 1
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    FrameCard { introduction }
+                    Text("Collection · \(library.items.count)").font(.headline).accessibilityAddTraits(.isHeader)
+                    if library.items.isEmpty {
+                        ContentUnavailableView("Your moments belong here", systemImage: "photo.on.rectangle.angled", description: Text(canManage ? "Add a few favorites to start your frame collection." : "Your household administrator can add photos and videos."))
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: columnCount), alignment: .leading, spacing: 16) {
+                        ForEach(library.items) { item in
+                            let layout = gallery ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 14))
+                            layout {
+                                thumbnail(item)
+                                    .frame(width: gallery ? nil : 76, height: gallery ? 120 : 58)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(item.kind == "video" ? "Family video" : "Family photo").font(.headline)
+                                        Text(item.duration.map { "\(Int($0)) seconds · " } ?? "") + Text(ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
+                                    }.font(.caption).foregroundStyle(Brand.muted)
+                                    Spacer(minLength: 0)
+                                    if canManage {
+                                        Button(role: .destructive) { removal = item } label: { Image(systemName: "trash").frame(width: 44, height: 44) }
+                                            .disabled(library.busy).accessibilityLabel("Remove \(item.kind)")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.padding(20).frame(maxWidth: 1000).frame(maxWidth: .infinity)
             }
-            Section("Collection · \(library.items.count)") {
-                if library.items.isEmpty { ContentUnavailableView("Your moments belong here", systemImage: "photo.on.rectangle.angled", description: Text(canManage ? "Add a few favorites to start your frame collection." : "Your household administrator can add photos and videos.")) }
-                ForEach(library.items) { item in
-                    HStack(spacing: 14) {
-                        MediaThumbnail(item: item, library: library).frame(width: 76, height: 58).clipped().clipShape(RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading) {
-                            Text(item.kind == "video" ? "Family video" : "Family photo").font(.headline)
-                            Text(item.duration.map { "\(Int($0)) seconds · " } ?? "", comment: "Video length") + Text(ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
-                        }.font(.caption).foregroundStyle(Brand.muted)
-                        Spacer()
-                        if canManage { Button(role: .destructive) { removal = item } label: { Image(systemName: "trash") }.buttonStyle(.borderless).disabled(library.busy).accessibilityLabel("Remove \(item.kind)") }
-                    }.padding(.vertical, 4)
-                }
-            }
-        }.navigationTitle("Photos & videos").scrollContentBackground(.hidden).background(Brand.background)
+        }.navigationTitle("Photos & videos").background(Brand.background)
             .task { await library.refresh() }.refreshable { await library.refresh() }
             .onChange(of: selection) { _, value in if !value.isEmpty { library.add(value); selection = [] } }
+            .fullScreenCover(item: $preview) { item in
+                FamilyPhotoViewer(library: library, initialID: item.id)
+            }
             .confirmationDialog("Remove this item from the family frame collection?", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }), titleVisibility: .visible) {
                 Button("Remove from collection", role: .destructive) { if let item = removal { Task { await library.remove(item) } }; removal = nil }
             }
     }
+
+    @ViewBuilder private func thumbnail(_ item: FamilyMedia) -> some View {
+        if item.kind == "photo" {
+            Button { preview = item } label: { MediaThumbnail(item: item, library: library) }
+                .buttonStyle(.plain).accessibilityLabel("View family photo")
+        } else {
+            MediaThumbnail(item: item, library: library).accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var introduction: some View {
+        Text("Your family’s moments, on the big screen.").font(.title2.bold())
+        Text("Each collection segment lasts at least a minute. Photos stay for 20 seconds. Videos play to the end, starting muted each time the frame goes idle. The frame keeps a private local copy for smooth playback.").font(.subheadline).foregroundStyle(Brand.muted)
+        if canManage {
+            PhotosPicker(selection: $selection, maxSelectionCount: 20, matching: .any(of: [.images, .videos]), photoLibrary: .shared()) {
+                Label("Add photos and videos", systemImage: "plus.circle.fill")
+            }.disabled(library.busy)
+            Text("Up to 200 items / 1 GB. Videos: up to 5 minutes and 50 MB after preparation.").font(.caption).foregroundStyle(Brand.muted)
+        }
+        if let progress = library.progress { HStack { ProgressView(); Text(progress) } }
+        if let message = library.message { Text(message).font(.subheadline).accessibilityIdentifier("media-message") }
+    }
 }
+
 private struct MediaThumbnail: View {
     let item: FamilyMedia
     @ObservedObject var library: MediaLibraryModel
     @State private var image: UIImage?
     var body: some View {
-        ZStack {
-            Brand.background
+        Rectangle().fill(Brand.line.opacity(0.4)).overlay {
             if let image { Image(uiImage: image).resizable().scaledToFill() }
             else { Image(systemName: item.kind == "video" ? "play.rectangle.fill" : "photo").font(.title2).foregroundStyle(Brand.muted) }
         }.task(id: item.id) { if item.kind == "photo" { image = await library.image(item.id) } }

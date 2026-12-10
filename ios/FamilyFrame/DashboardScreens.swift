@@ -19,21 +19,23 @@ struct TodayScreen: View {
                 RewardHomeCard(network: model.internet).id("earned-reward")
                 SavedTimeCard(network: model.internet)
                 if model.session?.isChild != true { InternetHomeSessions(network: model.internet) }
-                if let snapshot = model.snapshot, snapshot.occurrences != nil {
-                    ForEach(model.chorePeople.filter { model.session?.isChild != true || $0.id == model.session?.personId }) { person in
-                        PersonOccurrencesCard(person: person, occurrences: model.visibleOccurrences.filter { $0.personId == person.id })
-                    }
-                    let shared = model.visibleOccurrences.filter { $0.personId == nil }
-                    if !shared.isEmpty { PersonOccurrencesCard(person: nil, occurrences: shared) }
-                    if model.chorePeople.isEmpty && shared.isEmpty { FrameCard(accent: Brand.mint) { EmptyState(symbol: "checklist", title: "Nothing scheduled today", detail: model.canManageChores ? "Add a routine or a one-time task from Tasks." : "Your scheduled tasks will appear here.") } }
-                } else if let snapshot = model.snapshot {
-                    ForEach(snapshot.people.filter { model.session?.isChild != true || $0.id == model.session?.personId }) { person in
-                        PersonChoresCard(person: person, chores: snapshot.todaysChores.filter { $0.personId == person.id })
-                    }
-                    let shared = snapshot.todaysChores.filter { $0.personId == nil }
-                    if !shared.isEmpty { PersonChoresCard(person: nil, chores: shared) }
-                    if snapshot.people.isEmpty && shared.isEmpty { FrameCard(accent: Brand.mint) { EmptyState(symbol: "checklist", title: "Room for good habits", detail: "Create a task from the Tasks tab to get started.") } }
-                } else if model.isLoading { ProgressView("Loading your household…").frame(maxWidth: .infinity).padding() }
+                LazyVGrid(columns: [typeSize.isAccessibilitySize ? GridItem(.flexible()) : GridItem(.adaptive(minimum: 310), spacing: 16, alignment: .top)], spacing: 16) {
+                    if let snapshot = model.snapshot, snapshot.occurrences != nil {
+                        ForEach(model.chorePeople.filter { model.session?.isChild != true || $0.id == model.session?.personId }) { person in
+                            PersonOccurrencesCard(person: person, occurrences: model.visibleOccurrences.filter { $0.personId == person.id })
+                        }
+                        let shared = model.visibleOccurrences.filter { $0.personId == nil }
+                        if !shared.isEmpty { PersonOccurrencesCard(person: nil, occurrences: shared) }
+                        if model.chorePeople.isEmpty && shared.isEmpty { FrameCard(accent: Brand.mint) { EmptyState(symbol: "checklist", title: "Nothing scheduled today", detail: model.canManageChores ? "Add a routine or a one-time task from Tasks." : "Your scheduled tasks will appear here.") } }
+                    } else if let snapshot = model.snapshot {
+                        ForEach(snapshot.people.filter { model.session?.isChild != true || $0.id == model.session?.personId }) { person in
+                            PersonChoresCard(person: person, chores: snapshot.todaysChores.filter { $0.personId == person.id })
+                        }
+                        let shared = snapshot.todaysChores.filter { $0.personId == nil }
+                        if !shared.isEmpty { PersonChoresCard(person: nil, chores: shared) }
+                        if snapshot.people.isEmpty && shared.isEmpty { FrameCard(accent: Brand.mint) { EmptyState(symbol: "checklist", title: "Room for good habits", detail: "Create a task from the Tasks tab to get started.") } }
+                    } else if model.isLoading { ProgressView("Loading your household…").frame(maxWidth: .infinity).padding() }
+                }
                 if model.session?.isChild == true { InternetHomeSessions(network: model.internet) }
                 FrameCard(accent: Brand.blue) {
                     HStack { Text("Up next").font(.title2.bold()); Spacer(); Button("Calendar") { model.selectedTab = 2 }.font(.subheadline.weight(.semibold)).frame(minHeight: 44) }
@@ -201,6 +203,9 @@ struct CalendarScreen: View {
     @EnvironmentObject var model: AppModel
     @State private var selectedCalendar: String?
     @State private var selectedDay: String?
+    @State private var openedEvent: CalendarAgendaItem?
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var days: [String] { (0..<14).map { Dates.shiftedDay(model.today, by: $0) } }
     private var visibleAgenda: [CalendarDaySection] {
         model.calendarAgenda.compactMap { section in
@@ -210,21 +215,50 @@ struct CalendarScreen: View {
         }
     }
     var body: some View {
+        GeometryReader { proxy in
+            if #available(iOS 27.1, *), widthClass == .regular, proxy.size.width >= 540, !typeSize.isAccessibilitySize {
+                ArrangementView {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) { filters(expanded: true) }.padding(16)
+                    }.splitArrangementLayoutSize(idealWidth: 216)
+                } secondary: {
+                    agendaScroll(includesFilters: false)
+                }.arrangementViewStyle(.split)
+            } else {
+                agendaScroll(includesFilters: true)
+            }
+        }
+        .background(Brand.background).navigationTitle("Calendar").refreshable { await model.refresh() }
+        .sheet(item: $openedEvent) { item in EventDetailSheet(item: item) }
+        .onChange(of: model.calendar?.calendars.map(\.id)) { _, ids in if let selectedCalendar, ids?.contains(selectedCalendar) != true { self.selectedCalendar = nil } }
+        .onChange(of: model.today) { _, _ in if let selectedDay, !days.contains(selectedDay) { self.selectedDay = nil } }
+    }
+
+    @ViewBuilder private func filters(expanded: Bool) -> some View {
+        HStack { Text("The next two weeks").font(.headline); Spacer(); Button("Today") { selectedDay = model.today }.frame(minHeight: 44) }
+        filterGroup(expanded: expanded) {
+            dayFilter("All dates", day: nil)
+            ForEach(days, id: \.self) { day in dayFilter(Dates.dayLabel(day), day: day) }
+        }.accessibilityLabel("Choose an agenda date")
+        if let calendars = model.calendar?.calendars, !calendars.isEmpty {
+            if expanded { Text("Calendars").font(.headline).accessibilityAddTraits(.isHeader) }
+            filterGroup(expanded: expanded) {
+                calendarFilter("All calendars", id: nil, color: Brand.ink)
+                ForEach(calendars) { calendar in calendarFilter(calendar.name, id: calendar.id, color: Color(hex: calendar.color)) }
+            }
+        }
+    }
+
+    @ViewBuilder private func filterGroup<Content: View>(expanded: Bool, @ViewBuilder content: () -> Content) -> some View {
+        if expanded { VStack(alignment: .leading, spacing: 4) { content() } }
+        else { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { content() } } }
+    }
+
+    private func agendaScroll(includesFilters: Bool) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 StaleBanner()
-                HStack { Text("The next two weeks").font(.headline); Spacer(); Button("Today") { selectedDay = model.today }.frame(minHeight: 44) }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        dayFilter("All dates", day: nil)
-                        ForEach(days, id: \.self) { day in dayFilter(Dates.dayLabel(day), day: day) }
-                    }
-                }.accessibilityLabel("Choose an agenda date")
-                if let calendars = model.calendar?.calendars, !calendars.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack { calendarFilter("All calendars", id: nil, color: Brand.ink); ForEach(calendars) { calendar in calendarFilter(calendar.name, id: calendar.id, color: Color(hex: calendar.color)) } }
-                    }
-                }
+                if includesFilters { filters(expanded: false) }
                 if let warning = model.calendarMessage ?? model.calendar?.error?.message { Label(warning, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Brand.attentionInk) }
                 if model.calendar?.isStale == true { Label("Showing the last calendar sync", systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(Brand.muted) }
                 if model.calendar?.status == "not_configured" {
@@ -238,15 +272,13 @@ struct CalendarScreen: View {
                     }
                 } else {
                     ForEach(visibleAgenda) { section in
-                        FrameCard(accent: Brand.blue) { Text(section.label).font(.headline).accessibilityAddTraits(.isHeader); ForEach(section.items) { EventRow(item: $0) } }
+                        FrameCard(accent: Brand.blue) { Text(section.label).font(.headline).accessibilityAddTraits(.isHeader); ForEach(section.items) { item in EventRow(item: item) { openedEvent = item } } }
                     }
                 }
                 Text("Times follow \(model.session?.household.timezone ?? "the household timezone"). Edit events in Apple Calendar.").font(.caption).foregroundStyle(Brand.muted)
                 if let synced = model.calendar?.lastSuccessfulSyncAt { Text("Calendar synced \(Dates.relative(synced))").font(.caption).foregroundStyle(Brand.muted) }
             }.padding(20).frame(maxWidth: 1000).frame(maxWidth: .infinity)
-        }.background(Brand.background).navigationTitle("Calendar").refreshable { await model.refresh() }
-            .onChange(of: model.calendar?.calendars.map(\.id)) { _, ids in if let selectedCalendar, ids?.contains(selectedCalendar) != true { self.selectedCalendar = nil } }
-            .onChange(of: model.today) { _, _ in if let selectedDay, !days.contains(selectedDay) { self.selectedDay = nil } }
+        }
     }
     private func dayFilter(_ title: String, day: String?) -> some View {
         Button { selectedDay = day } label: { Text(title).font(.subheadline.weight(.semibold)).padding(.horizontal, 15).frame(minHeight: 44).background(selectedDay == day ? Brand.primaryTint : .white, in: Capsule()).foregroundStyle(selectedDay == day ? Brand.primary : Brand.ink) }.buttonStyle(.plain).accessibilityAddTraits(selectedDay == day ? .isSelected : [])
@@ -272,9 +304,10 @@ func eventOccurs(_ event: CalendarEvent, on day: String, zone: TimeZone) -> Bool
 struct EventRow: View {
     @EnvironmentObject var model: AppModel
     let item: CalendarAgendaItem
+    var open: (() -> Void)? = nil
     @State private var details = false
     var body: some View {
-        Button { details = true } label: {
+        Button { if let open { open() } else { details = true } } label: {
             HStack(alignment: .top, spacing: 12) {
                 RoundedRectangle(cornerRadius: 3).fill(Color(hex: item.color)).frame(width: 4)
                 VStack(alignment: .leading, spacing: 4) {
@@ -287,26 +320,33 @@ struct EventRow: View {
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(Brand.muted).accessibilityHidden(true)
             }.fixedSize(horizontal: false, vertical: true).frame(minHeight: 44).padding(.vertical, 4)
         }.buttonStyle(.plain).accessibilityHint("Opens calendar event details")
-            .sheet(isPresented: $details) {
-                NavigationStack {
-                    List {
-                        Section {
-                            Text(item.event.title).font(.title2.bold()).textSelection(.enabled)
-                            Text(Dates.dayLabel(item.day))
-                            Text(item.timeLabel).foregroundStyle(Brand.cyanInk)
-                            if let start = item.event.startAt.flatMap(Dates.instant), let end = item.event.endAt.flatMap(Dates.instant), Dates.day(start, in: model.zone) != Dates.day(end.addingTimeInterval(-0.001), in: model.zone) {
-                                Text("Starts \(Dates.dayLabel(Dates.day(start, in: model.zone))) at \(Dates.time(start, in: model.zone))")
-                                Text("Ends \(Dates.dayLabel(Dates.day(end, in: model.zone))) at \(Dates.time(end, in: model.zone))")
-                            }
-                            Text(model.session?.household.timezone ?? "Household time").font(.caption).foregroundStyle(Brand.muted)
-                        }
-                        if let name = item.calendarName { Section("Calendar") { Text(name) } }
-                        if let location = item.event.location, !location.isEmpty { Section("Location") { Text(location).textSelection(.enabled) } }
-                        Section { Text("Edit this event in Apple Calendar.").font(.footnote).foregroundStyle(Brand.muted) }
-                    }.navigationTitle("Event").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { details = false } } }
+            .sheet(isPresented: $details) { EventDetailSheet(item: item) }
+    }
+}
+
+private struct EventDetailSheet: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let item: CalendarAgendaItem
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(item.event.title).font(.title2.bold()).textSelection(.enabled)
+                    Text(Dates.dayLabel(item.day))
+                    Text(item.timeLabel).foregroundStyle(Brand.cyanInk)
+                    if let start = item.event.startAt.flatMap(Dates.instant), let end = item.event.endAt.flatMap(Dates.instant), Dates.day(start, in: model.zone) != Dates.day(end.addingTimeInterval(-0.001), in: model.zone) {
+                        Text("Starts \(Dates.dayLabel(Dates.day(start, in: model.zone))) at \(Dates.time(start, in: model.zone))")
+                        Text("Ends \(Dates.dayLabel(Dates.day(end, in: model.zone))) at \(Dates.time(end, in: model.zone))")
+                    }
+                    Text(model.session?.household.timezone ?? "Household time").font(.caption).foregroundStyle(Brand.muted)
                 }
-            }
+                if let name = item.calendarName { Section("Calendar") { Text(name) } }
+                if let location = item.event.location, !location.isEmpty { Section("Location") { Text(location).textSelection(.enabled) } }
+                Section { Text("Edit this event in Apple Calendar.").font(.footnote).foregroundStyle(Brand.muted) }
+            }.navigationTitle("Event").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
     }
 }
 
